@@ -37,7 +37,7 @@ async function apiCases() {
   }
   const initial={status:'not-started',attempts:0,history:[],lastGuess:null,lastResult:null,lastError:null};
   const empty={...initial,status:'playing'};
-  await test('API-01','Lire l’état immédiatement après chargement neuf en ?test=1.','Etat initial exact pour les sept champs du contrat ; écran vide, secret caché.',()=>{const s=api.getState();equal(pick(s),initial);invariant(s);screen(s);return pick(s);});
+  await test('API-01','Lire l’état immédiatement après chargement neuf en ?test=1.','Etat initial exact pour les six champs du contrat ; écran vide, secret caché.',()=>{const s=api.getState();equal(pick(s),initial);invariant(s);screen(s);return pick(s);});
   await test('API-02','Lire version, configuration et vérifier le caractère synchrone des lectures.','Version 0.2 ; valeurs et ordre de palette fixés par le contrat ; aucune promesse pour les getters.',()=>{const cfg=api.getConfig();ok(!cfg?.then&&!api.getState()?.then,'getters synchrones');equal(api.version,'0.2');for(const [k,v]of Object.entries({apiVersion:'0.2',rulesVersion:'code-couleurs-1.0',secretLength:4,maxAttempts:10,allowDuplicates:true,colors:C}))equal(cfg[k],v,k);return cfg;});
   const guesses=[
     ['omise',()=>undefined,'invalid-type'],['null',()=>null,'invalid-type'],['objet',()=>({}),'invalid-type'],['nombre',()=>42,'invalid-type'],['booléen',()=>true,'invalid-type'],['chaine',()=>R,'invalid-type'],['fonction',()=>()=>[],'invalid-type'],['tableau typé',()=>new Uint8Array(4),'invalid-type'],['String objet',()=>new String(R),'invalid-type'],
@@ -71,7 +71,7 @@ async function apiCases() {
   for(const phase of ['playing','won','lost']){
     let n=0;
     for(const [name,make,code]of options){
-      await test(`START-${phase}-${String(++n).padStart(2,'0')}`,`startGame(${name}) depuis ${phase}, après un refus conservé.`,`Promise rejetée par Error.code=${code} ; les sept champs, lastError et le DOM principal restent identiques.`,async()=>{
+      await test(`START-${phase}-${String(++n).padStart(2,'0')}`,`startGame(${name}) depuis ${phase}, après un refus conservé.`,`Promise rejetée par Error.code=${code} ; les six champs, lastError et le DOM principal restent identiques.`,async()=>{
         await api.startGame({secret});
         if(phase==='playing')await api.submitGuess(wrong);
         if(phase==='won')await api.submitGuess(secret);

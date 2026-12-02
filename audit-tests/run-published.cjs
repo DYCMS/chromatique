@@ -6,6 +6,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const zlib=require('node:zlib');
 const {apiCases,scoringCases}=require('./api-cases.cjs');
+const {checkStableSecrets}=require('./stable-secret.cjs');
 const C=['rouge','bleu','vert','jaune','orange','violet'];
 const BASE=process.env.CHROMATIQUE_URL||'https://dycms.github.io/chromatique/';
 const OUT=process.env.AUDIT_OUTPUT||'audit-output';
@@ -39,6 +40,7 @@ async function fingerprint(page,label){const records=[];for(const f of ['index.h
   let {page,context}=await fresh();
   await test('VER-01','Comparer les six fichiers publics téléchargés par HTTPS au checkout de la version source.','Chaque réponse vaut 200 et possède exactement le SHA-256 du fichier du commit source.',async()=>{const r=await fingerprint(page,'before');assert.ok(r.every(x=>x.matchesCheckout===true));return r;});
   const first=await page.evaluate(apiCases);report.rows.push(...first.rows);console.log('Cas API terminés',first.rows.length);
+  await test('FIXE-01', 'Jouer 30 parties sans code imposé. Après chaque coup, filtrer les 1 296 secrets possibles à partir de tous les indices et relire tout l’historique.', 'Au moins un même secret explique tous les coups de chaque partie. Une victoire identifie un seul code qui explique chaque indice passé.', () => page.evaluate(checkStableSecrets));
   // Toutes les partitions positionnelles d'un secret de longueur 4 (15), noms canoniques.
   const patterns=[];function grow(a){if(a.length===4){patterns.push(a);return;}for(let i=0;i<=Math.max(...a)+1;i++)grow([...a,i]);}grow([0]);assert.equal(patterns.length,15);
   const seen=new Set();
@@ -96,6 +98,36 @@ async function fingerprint(page,label){const records=[];for(const f of ['index.h
   await context.close();
   ({page,context}=await fresh({testMode:false}));
   await test('NORMAL-01','Jouer quatre rouges par l’interface normale, puis répéter si la partie n’est pas déjà gagnée.','La partie normale atteint une fin à 1 ou 10 essais ; révélation finale de quatre couleurs autorisées, archivage local et reprise possibles.',async()=>{let n=0;while(!(await page.locator('#result').isVisible())&&n<10){await fill(page,Array(4).fill('rouge'));await page.locator('#validate').click();n++;}assert.equal(await page.locator('#result').isVisible(),true);const title=await page.locator('#result-title').innerText();assert.ok(['Victoire !','Partie perdue'].includes(title));const secret=await page.locator('#secret .peg').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));assert.equal(secret.length,4);assert.ok(secret.every(c=>C.includes(c)));const history=await page.locator('#history .history-row').evaluateAll(es=>es.map(e=>({guess:[...e.querySelectorAll('.peg')].map(p=>p.getAttribute('aria-label')),result:(()=>{const n=[...e.querySelectorAll('.feedback-number')].map(x=>Number(x.textContent));return {wellPlaced:n[0],misplaced:n[1]};})()})));for(const row of history)assert.deepEqual(row.result,oracle(secret,row.guess));assert.equal(await page.locator('#game-archive .archived-game').count(),1);await page.reload();assert.equal(await page.locator('#game-archive .archived-game').count(),1);return {title,attempts:n,revealedSecret:secret,history,archivePersistsAfterReload:true};});
+  await test('NORMAL-02', 'En mode normal, jouer des propositions variées. Vérifier le masquage avant chaque coup et recalculer tous les indices à partir de la révélation finale.', 'Secret masqué durant le jeu. Pour chaque essai, les quatre pions visibles et les deux indices concordent avec la proposition et le même code final.', async () => {
+    const played = [];
+    for (let turn = 0; turn < 10; turn++) {
+      assert.equal(await page.locator('#secret').textContent(), '????');
+      const guess = code((321 + turn * 137) % 1296);
+      await fill(page, guess);
+      await page.locator('#validate').click();
+      played.push(guess);
+      if (await page.locator('#result').isVisible()) break;
+    }
+    const secret = await page.locator('#secret .peg').evaluateAll(es => es.map(e => e.getAttribute('aria-label')));
+    assert.equal(secret.length, 4);
+    assert.ok(secret.every(c => C.includes(c)));
+    const rows = page.locator('#history .history-row');
+    assert.equal(await rows.count(), played.length);
+    const history = [];
+    for (const [index, guess] of played.entries()) {
+      const row = rows.nth(index);
+      const pegs = await row.locator('.peg').evaluateAll(es => es.map(e => e.getAttribute('aria-label')));
+      const hints = (await row.locator('.feedback-number').allTextContents()).map(Number);
+      const expected = oracle(secret, guess);
+      assert.deepEqual(pegs, guess);
+      assert.deepEqual(hints, [expected.wellPlaced, expected.misplaced]);
+      history.push({guess, hints});
+    }
+    const won = history.at(-1).hints[0] === 4;
+    assert.equal(await page.locator('#result-title').innerText(), won ? 'Victoire !' : 'Partie perdue');
+    if (!won) assert.equal(played.length, 10);
+    return {secret, hiddenBeforeGuesses: played.length, history, won};
+  });
   await test('VER-02','Retélécharger les six fichiers publics après les essais.','Empreintes identiques au début : absence de changement de ces fichiers pendant l’exécution.',async()=>{const r=await fingerprint(page,'after');assert.deepEqual(r.map(x=>x.sha256),report.fingerprints.before.map(x=>x.sha256));return r;});
   await test('NET-01','Observer les requêtes fetch/XHR/WebSocket/EventSource et les erreurs JS des parcours exécutés.','Aucun appel applicatif/IA ni erreur JavaScript observé pendant ces parcours ; ne prouve rien pour les chemins non exécutés.',()=>{assert.deepEqual(report.requests,[]);assert.deepEqual(report.pageErrors,[]);return {requests:report.requests,pageErrors:report.pageErrors};});
   await context.close();
