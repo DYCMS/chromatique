@@ -40,6 +40,14 @@ async function fingerprint(page,label){const records=[];for(const f of ['index.h
   let {page,context}=await fresh();
   await test('VER-01','Comparer les six fichiers publics téléchargés par HTTPS au checkout de la version source.','Chaque réponse vaut 200 et possède exactement le SHA-256 du fichier du commit source.',async()=>{const r=await fingerprint(page,'before');assert.ok(r.every(x=>x.matchesCheckout===true));return r;});
   const first=await page.evaluate(apiCases);report.rows.push(...first.rows);console.log('Cas API terminés',first.rows.length);
+  const portable = await fresh();
+  try {
+    const {verifierContrat} = require('./testeur-commun.cjs');
+    const portableRows = await portable.page.evaluate(verifierContrat, {exhaustive: false});
+    report.rows.push(...portableRows);
+  } finally {
+    await portable.context.close();
+  }
   await test('FIXE-01', 'Jouer 30 parties sans code imposé. Après chaque coup, filtrer les 1 296 secrets possibles à partir de tous les indices et relire tout l’historique.', 'Au moins un même secret explique tous les coups de chaque partie. Une victoire identifie un seul code qui explique chaque indice passé.', () => page.evaluate(checkStableSecrets));
   // Toutes les partitions positionnelles d'un secret de longueur 4 (15), noms canoniques.
   const patterns=[];function grow(a){if(a.length===4){patterns.push(a);return;}for(let i=0;i<=Math.max(...a)+1;i++)grow([...a,i]);}grow([0]);assert.equal(patterns.length,15);
@@ -84,6 +92,41 @@ async function fingerprint(page,label){const records=[];for(const f of ['index.h
   await test('UI-07','Produire dix erreurs par API, contrôler le bandeau visible puis redémarrer au bouton.','Défaite visible, dix propositions visibles ; clic de reprise remet à zéro le même Etat API.',async()=>{await start(page,Array(4).fill('rouge'));for(let i=0;i<10;i++)await submit(page,Array(4).fill('bleu'));assert.equal(await page.locator('#result-title').innerText(),'Partie perdue');assert.equal(await page.locator('#history .history-row').count(),10);assert.equal(await page.locator('#history .history-row').last().isVisible(),true);assert.equal(await page.locator('#validate').isDisabled(),true);await page.locator('#result-new-game').click();const s=await state(page);assert.equal(s.attempts,0);assert.equal(s.status,'playing');return s;});
   await test('UI-08','Jouer deux propositions par API, annuler puis confirmer un abandon au bouton Nouvelle partie.','Annuler conserve Etat et historique ; confirmer remet à zéro.',async()=>{await start(page);await submit(page,Array(4).fill('violet'));await submit(page,['rouge','bleu','rouge','vert']);const before=await state(page);page.once('dialog',d=>d.dismiss());await page.locator('#new-game').click();assert.deepEqual(await state(page),before);page.once('dialog',d=>d.accept());await page.locator('#new-game').click();const s=await state(page);assert.equal(s.attempts,0);assert.equal(s.status,'playing');return {cancelPreserved:true,confirmed:s};});
   await test('UI-09','Lire palette, règles et un essai valide dans l’interface.','Six noms visibles, règles affichées, quatre pions nommés et deux nombres agrégés, sans étiquette de position correcte sur les pions de cet essai.',async()=>{await start(page);await submit(page,['rouge','bleu','rouge','vert']);const labels=await page.locator('#palette .color-button').allTextContents();for(const c of C)assert.ok(labels.some(t=>t.toLowerCase().includes(c)));assert.equal(await page.locator('#rules-title').isVisible(),true);assert.equal(await page.locator('#history .feedback-number').count(),2);const pegs=await page.locator('#history .peg').evaluateAll(es=>es.map(e=>({name:e.getAttribute('aria-label'),className:e.className})));assert.ok(pegs.every(p=>C.includes(p.name)&&p.className==='peg'));return {labels,pegs,feedback:await page.locator('#history .feedback-item').allTextContents(),rulesDisplayed:await page.locator('.rules-list').innerText()};});
+  await test('MIX-01', 'Dans la même partie, alterner API, bouton Valider et API pendant dix tours. Au neuvième, intercaler une saisie incomplète. Gagner au dixième par le bouton.',
+    'À chaque tour, les lignes visibles et celles de getState sont identiques au modèle ; le refus préserve les neuf lignes et le dernier clic donne la victoire.', async () => {
+      const secret = ['rouge', 'rouge', 'bleu', 'vert'];
+      const history = [];
+      await start(page, secret);
+      const observations = [];
+      for (let turn = 1; turn <= 10; turn++) {
+        const guess = turn === 10 ? secret : code(1200 - turn * 103);
+        if (turn % 2) await submit(page, guess);
+        else { await fill(page, guess); await page.locator('#validate').click(); }
+        history.push({guess, result: oracle(secret, guess)});
+        const current = await state(page);
+        assert.deepEqual(current.history, history);
+        assert.equal(current.attempts, turn);
+        assert.equal(current.status, turn === 10 ? 'won' : 'playing');
+        assert.equal(current.lastError, null);
+        const visible = await page.locator('#history .history-row').evaluateAll(rows => rows.map(row => ({
+          guess: [...row.querySelectorAll('.peg')].map(p => p.getAttribute('aria-label')),
+          hints: [...row.querySelectorAll('.feedback-number')].map(p => Number(p.textContent))
+        })));
+        assert.deepEqual(visible, history.map(entry => ({guess: entry.guess, hints: [entry.result.wellPlaced, entry.result.misplaced]})));
+        observations.push({turn, input: turn % 2 ? 'API' : 'interface', last: visible.at(-1), status: current.status});
+        if (turn === 9) {
+          await page.locator('#color-0').selectOption('');
+          await page.locator('#validate').click();
+          const refused = await state(page);
+          assert.deepEqual(refused.history, history);
+          assert.equal(refused.attempts, 9);
+          assert.ok((await page.locator('#error').innerText()).trim().length > 0);
+          observations.push({refusedAt: 9, visibleError: await page.locator('#error').innerText()});
+        }
+      }
+      assert.equal(await page.locator('#result-title').innerText(), 'Victoire !');
+      return observations;
+    });
   for(const mode of ['assisted','automatic'])await test(`EXT-${mode}`,`Sélectionner le mode ${mode}, imposer le secret et envoyer le T01 via l’API.`,'Même palette, quatre cases, dix essais et résultat T01 1/2 ; l’extension ne modifie pas cet exemple du contrat.',async()=>{await start(page);await page.locator('#game-mode').selectOption(mode);await start(page,['rouge','bleu','vert','jaune']);const s=await submit(page,['rouge','vert','bleu','orange']);assert.deepEqual(s.lastResult,{wellPlaced:1,misplaced:2});assert.equal(s.attempts,1);return s;});
   await test('EXT-assistance','Demander une aide et placer sa proposition après un indice connu.','Aucun essai consommé ; proposition proposée compatible avec les indices antérieurs, calculés par l’oracle indépendant.',async()=>{await start(page);await page.locator('#game-mode').selectOption('assisted');await start(page);await submit(page,['rouge','bleu','rouge','vert']);const before=await state(page);await page.locator('#get-hint').click();assert.deepEqual(await state(page),before);await page.locator('#use-hint').click();const g=await page.locator('#slots select').evaluateAll(es=>es.map(e=>e.value));assert.equal(g.length,4);assert.ok(g.every(c=>C.includes(c)));for(const row of before.history)assert.deepEqual(oracle(g,row.guess),row.result);return {candidate:g,attemptsUnchanged:true,message:await page.locator('#deduction-message').innerText()};});
   await test('EXT-auto-pause','Jouer un coup automatique, lancer puis mettre en pause et attendre 1,5 seconde.','Un coup unique consomme exactement un essai ; après la pause, les données de partie restent identiques.',async()=>{await start(page);await page.locator('#game-mode').selectOption('automatic');await start(page,Array(4).fill('violet'));await page.locator('#auto-step').click();assert.equal((await state(page)).attempts,1);if((await state(page)).status==='playing'){await page.locator('#auto-toggle').click();assert.equal((await state(page)).status,'playing','Le scénario doit réellement atteindre la pause');await page.locator('#auto-toggle').click();}const before=await state(page);await page.waitForTimeout(1500);const after=await state(page);assert.deepEqual(after,before);return {...after,pauseExercised:true};});
