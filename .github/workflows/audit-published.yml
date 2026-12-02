@@ -31,6 +31,7 @@ jobs:
           CHROMATIQUE_URL: https://dycms.github.io/chromatique/
           SOURCE_COMMIT: cc716c834987b47cf7535e5092ce6d992a47d553
           AUDIT_OUTPUT: audit-output
+          AUDIT_EXHAUSTIVE: '1'
         run: node audit-tests/run-published.cjs
       - name: Conserver les preuves brutes
         if: always()
@@ -44,7 +45,7 @@ jobs:
           if [ ! -f audit-output/results.json ]; then exit 1; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add audit-output/results.json audit-output/scoring-traces.json.gz
+          git add audit-output/results.json audit-output/scoring-*.json.gz
           git commit -m 'Conserver les observations expérimentales sur le jeu publié'
           git push origin HEAD:audit-api-2026-12-02
       - name: Signaler un écart expérimental
