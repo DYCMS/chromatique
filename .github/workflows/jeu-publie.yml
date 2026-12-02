@@ -1,0 +1,47 @@
+name: Vérifier un jeu publié avec le testeur commun
+on:
+  push:
+    branches: [controle-jeu-publie-02]
+    paths: ['audit-local/**', '.github/workflows/jeu-publie.yml']
+permissions:
+  contents: read
+jobs:
+  jouer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Préparer le navigateur
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Jouer sur GitHub Pages
+        run: node audit-local/jeu-publie.cjs
+      - name: Préparer les observations
+        run: node audit-local/collecte.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: observations
+          path: observations.chiffrees.json
+  conserver:
+    needs: jouer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: observations
+      - name: Conserver le journal de cette exécution
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add observations.chiffrees.json
+          git commit -m 'Conserver le journal chiffré de la campagne'
+          git push origin HEAD:controle-jeu-publie-02
