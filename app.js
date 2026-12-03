@@ -51,18 +51,10 @@
     label.textContent = `CASE ${i + 1}`;
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'slot-button';
+    button.id = label.htmlFor;
     button.addEventListener('click', () => { selected = i; updateDraft(); });
-    const select = document.createElement('select');
-    select.id = `color-${i}`;
-    select.setAttribute('aria-label', `Couleur de la case ${i + 1}`);
-    const empty = document.createElement('option'); empty.value = ''; empty.textContent = 'Choisir'; select.append(empty);
-    COLORS.forEach(color => {
-      const option = document.createElement('option'); option.value = color.id; option.textContent = color.name; select.append(option);
-    });
-    select.addEventListener('focus', () => { selected = i; updateDraft(); });
-    select.addEventListener('change', () => { draft[i] = select.value; $('error').textContent = ''; updateDraft(); });
-    container.append(label, button, select); $('slots').append(container);
-    return { container, button, select };
+    container.append(label, button); $('slots').append(container);
+    return { container, button };
   });
   COLORS.forEach(color => {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'color-button';
@@ -86,8 +78,7 @@
       applyColor(slot.button, draft[i]);
       slot.button.setAttribute('aria-label', `Sélectionner la case ${i + 1} : ${draft[i] || 'vide'}`);
       slot.button.setAttribute('aria-pressed', String(i === selected && !controlsDisabled));
-      slot.select.value = draft[i];
-      slot.select.disabled = controlsDisabled; slot.button.disabled = controlsDisabled;
+      slot.button.disabled = controlsDisabled;
     });
     $('palette-prompt').textContent = ended ? 'Lancez une nouvelle partie pour jouer.' : `Choisissez la couleur de la case ${selected + 1}`;
     $('palette-fieldset').disabled = controlsDisabled;

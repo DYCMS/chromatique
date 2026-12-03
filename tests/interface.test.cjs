@@ -39,7 +39,10 @@ function setup(testMode=true, { confirmAnswer=true, storage=null, start=true }={
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app.js'),'utf8'),{document,window,CodeSecretEngine:engine,CodeSecretExtensions:extensions,URLSearchParams,location:{search:testMode?'?test=1':''}});
   const api=window.codeSecret;
   if(testMode && start) api.newGame();
-  const fill=guess=>guess.forEach((value,i)=>{const select=elements.slots.children[i].children[2];select.value=value;select.dispatch('change');});
+  const fill=guess=>guess.forEach((color,i)=>{
+    elements.slots.children[i].children[1].click();
+    elements.palette.children[engine.PALETTE.indexOf(color)].click();
+  });
   const submit=()=>elements.proposal.dispatch('submit');
   return {elements,api,contract:window.codeSecretTest,fill,submit,confirmations,pending,runTimer(){const entry=pending.entries().next().value;if(entry){pending.delete(entry[0]);entry[1]();}}};
 }
@@ -48,6 +51,7 @@ const wrong=Array(4).fill('violet');
 test('interface : quatre cases vides, six choix, historique vide et secret caché',()=>{
   const {elements:e,api}=setup();
   assert.equal(e.slots.children.length,4);assert.equal(e.palette.children.length,6);
+  assert.equal(e.slots.children.flatMap(slot=>slot.children).filter(el=>el.tagName==='SELECT').length,0);
   assert.equal(e.secret.textContent,'????');assert.equal(e.history.children.length,0);
   assert.equal(api.getState().attemptsUsed,0);assert.equal(e['test-banner'].hidden,false);
   assert.equal(e.result.hidden,true);
@@ -65,7 +69,7 @@ test('interface : choix par palette, modification et validation alimentent l’h
   assert.deepEqual(api.getState().history[0].guess,['rouge','bleu','vert','orange']);
   assert.equal(e.history.children.length,1);
   assert.match(e.history.children[0].attributes['aria-label'],/3 bien placées et 0 mal placées/);
-  assert.equal(e.slots.children[0].children[2].value,'');
+  assert.equal(e.slots.children[0].children[1].textContent,'+');
 });
 test('interface : les propositions de l’API mettent à jour les mêmes indices visibles',()=>{
   const {elements:e,api}=setup();api.newGame({secret});api.submit(['rouge','vert','bleu','orange']);
@@ -80,7 +84,7 @@ test('interface : victoire au dixième, résultat, secret caché en test et comm
   assert.equal(e.result.hidden,false); assert.equal(e['result-title'].textContent,'Victoire !');
   assert.match(e['result-message'].textContent,/trouvé le code en 10 essais/); assert.equal(e.result.focused,true);
   assert.equal(e.validate.disabled,true);assert.equal(e['palette-fieldset'].disabled,true);
-  assert.ok(e.slots.children.every(s=>s.children[1].disabled&&s.children[2].disabled));
+  assert.ok(e.slots.children.every(s=>s.children[1].disabled));
   assert.equal(e.secret.textContent,'????');
   assert.equal(e.secret.attributes['aria-label'],'Code secret caché');
   const before=api.getState();submit();e.palette.children[0].click();assert.deepEqual(api.getState(),before);
@@ -97,7 +101,7 @@ test('interface : défaite après dix propositions puis nouvelle partie complèt
   assert.equal(e.secret.textContent,'????');assert.equal(e.history.children.length,0);
   assert.equal(e.validate.disabled,false);assert.equal(e.error.textContent,'');
   assert.equal(e.result.hidden,true); assert.equal(e['result-title'].textContent,'');
-  assert.ok(e.slots.children.every(s=>s.children[2].value===''));
+  assert.ok(e.slots.children.every(s=>s.children[1].textContent==='+'));
   assert.equal(e.slots.children[0].children[1].focused,true);
 });
 test('interface : mode normal sans bandeau et sans secret imposé',()=>{
@@ -112,7 +116,7 @@ test('interface : consigne de case dynamique et libellés des deux indices visib
   assert.equal(e['palette-prompt'].textContent,'Choisissez la couleur de la case 2');
   e.slots.children[3].children[1].click();
   assert.equal(e['palette-prompt'].textContent,'Choisissez la couleur de la case 4');
-  e.slots.children[1].children[2].focus();
+  e.slots.children[1].children[1].click();
   assert.equal(e['palette-prompt'].textContent,'Choisissez la couleur de la case 2');
   fill(['rouge','vert','bleu','orange']);submit();
   const feedback=e.history.children[0].children[1];
@@ -138,20 +142,20 @@ test('interface : titre adapté à la victoire, à la défaite et au redémarrag
 });
 test('interface : annuler un abandon conserve état, saisie, indices et sélection',()=>{
   const {elements:e,api,fill,submit,confirmations}=setup(true,{confirmAnswer:false});
-  api.newGame({secret});fill(wrong);submit();fill(['rouge','bleu','','']);
+  api.newGame({secret});fill(wrong);submit();fill(['rouge','bleu']);
   e.slots.children[2].children[1].click();
   const before=api.getState(),history=e.history.textContent,prompt=e['palette-prompt'].textContent;
   e['new-game'].click();
   assert.deepEqual(api.getState(),before);
   assert.equal(e.history.textContent,history);
-  assert.equal(e.slots.children[0].children[2].value,'rouge');
-  assert.equal(e.slots.children[1].children[2].value,'bleu');
+  assert.equal(e.slots.children[0].children[1].textContent,'R');
+  assert.equal(e.slots.children[1].children[1].textContent,'B');
   assert.equal(e['palette-prompt'].textContent,prompt);
   assert.deepEqual(confirmations,['Abandonner cette partie et recommencer ?']);
 });
 test('interface : confirmer abandonne la partie ; avant le premier essai aucun dialogue',()=>{
   const {elements:e,api,fill,submit,confirmations}=setup();
-  fill(['rouge','','','']);e['new-game'].click();
+  fill(['rouge']);e['new-game'].click();
   assert.equal(confirmations.length,0);
   api.newGame({secret});fill(wrong);submit();e['new-game'].click();
   assert.equal(confirmations.length,1);
@@ -159,7 +163,7 @@ test('interface : confirmer abandonne la partie ; avant le premier essai aucun d
   assert.equal(e.history.children.length,0);
   assert.equal(e.secret.textContent,'????');
   assert.equal(e['palette-prompt'].textContent,'Choisissez la couleur de la case 1');
-  assert.ok(e.slots.children.every(slot=>slot.children[2].value===''));
+  assert.ok(e.slots.children.every(slot=>slot.children[1].textContent==='+'));
 });
 
 function chooseMode(e,mode){e['game-mode'].value=mode;e['game-mode'].dispatch('change');}
@@ -239,10 +243,10 @@ test('API 0.2 : commandes API et saisie visible partagent la partie et les refus
 
 test('un refus au premier essai conserve la saisie et la sélection',async()=>{
  const {elements:e,contract,fill}=setup();
- fill(['rouge','bleu','','']);e.slots.children[2].children[1].click();
+ fill(['rouge','bleu']);e.slots.children[2].children[1].click();
  const prompt=e['palette-prompt'].textContent;
  await contract.submitGuess(['rouge']);
- assert.equal(e.slots.children[0].children[2].value,'rouge');
- assert.equal(e.slots.children[1].children[2].value,'bleu');
+ assert.equal(e.slots.children[0].children[1].textContent,'R');
+ assert.equal(e.slots.children[1].children[1].textContent,'B');
  assert.equal(e['palette-prompt'].textContent,prompt);assert.equal(contract.getState().attempts,0);
 });

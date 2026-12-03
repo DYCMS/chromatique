@@ -1,6 +1,6 @@
 # Chromatique
 
-Jeu solo de code secret réalisé avec Codex. **Version 1.2.0**, intégrant le contrat commun **API 0.2** le 06/11/2026.
+Jeu solo de code secret réalisé avec Codex. **Version 1.2.1** du 03/12/2026, avec le contrat commun **API 0.2**.
 
 - Dépôt : https://github.com/DYCMS/chromatique
 - Jeu : https://dycms.github.io/chromatique/
@@ -17,7 +17,7 @@ Quatre couleurs parmi rouge, bleu, vert, jaune, orange et violet, avec répétit
 
 Le choix central est de garder **un seul moteur pour l’écran et l’API**. Une proposition envoyée par le professeur met ainsi à jour les mêmes essais et indices qu’une saisie manuelle. Les tests vérifient les deux sens, y compris les refus et les redémarrages. Codex a aidé à programmer le jeu, écrire les tests et corriger les défauts ; aucun service d’IA n’intervient pendant une partie.
 
-Les couleurs portent aussi un nom ou un symbole. Le mode Classique conserve les règles communes. Les modes Assisté et Automatique, le chronomètre, les statistiques et les archives sont facultatifs. Le solveur utilise seulement les essais et leurs indices. Les statistiques restent locales, séparées par mode, et limitées aux 100 dernières parties terminées. Les parties de test ne sont pas enregistrées.
+La palette est le seul moyen de choisir manuellement une couleur. Elle remplit les cases dans l’ordre. Pour corriger un pion avant de valider, sélectionnez sa case, puis une couleur dans la palette. Les couleurs portent aussi un nom ou un symbole. Le mode Classique conserve les règles communes. Les modes Assisté et Automatique, le chronomètre, les statistiques et les archives sont facultatifs. Le solveur utilise seulement les essais et leurs indices. Les statistiques restent locales, séparées par mode, et limitées aux 100 dernières parties terminées. Les parties de test ne sont pas enregistrées.
 
 ## Utilisation et reprise
 

@@ -30,7 +30,12 @@ const testURL=new URL(base);testURL.searchParams.set('test','1');testURL.searchP
   }
   console.log('Navigateur API 0.2 : T01–T09, état initial, configuration et écran synchronisés.');
   // Sens interface -> API, sur la même partie que T09.
-  for(const [i,value] of [R,R,R,R].entries())await page.locator('#color-'+i).selectOption(value);
+  assert.equal(await page.locator('#slots select').count(),0);
+  for(const color of ['Rouge','Bleu','Rouge','Rouge']){
+   await page.getByRole('button',{name:'Choisir '+color,exact:true}).click();
+  }
+  await page.getByRole('button',{name:'Sélectionner la case 2 : bleu',exact:true}).click();
+  await page.getByRole('button',{name:'Choisir Rouge',exact:true}).click();
   await page.locator('#validate').click();s=await page.evaluate(()=>codeSecretTest.getState());
   assert.equal(s.attempts,2);assert.deepEqual(s.lastGuess,[R,R,R,R]);assert.deepEqual(s.lastResult,{wellPlaced:2,misplaced:0});
   for(const [guess,code] of [[null,'invalid-type'],[[R,null],'invalid-type'],[[R],'invalid-length'],[[R,B,V,'Violet'],'invalid-color']]){
