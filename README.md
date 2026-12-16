@@ -1,6 +1,6 @@
 # Chromatique
 
-Jeu solo de code secret réalisé avec Codex. **Version 1.2.1** du 03/12/2026, avec le contrat commun **API 0.2**.
+Jeu solo de code secret réalisé avec Codex. **Version 1.2.1** du 16/12/2026, avec le contrat commun **API 0.2**.
 
 - Dépôt : https://github.com/DYCMS/chromatique
 - Jeu : https://dycms.github.io/chromatique/
