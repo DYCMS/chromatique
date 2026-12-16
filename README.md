@@ -52,7 +52,7 @@ api.getState();
 
 ## Vérifications et correction
 
-**Version 1.2.0, 06/11/2026 : 57 tests réussis**, localement puis sur GitHub. Les suites Chromium et le contrôle du contrat 0.2 avec l’interface sur l’URL publique ont également réussi. [Preuve du déploiement et des vérifications](https://github.com/DYCMS/chromatique/actions/runs/42201751663), pour le commit `65ca9b2773438708ed489ff83cab73e5360322d4`. Cette observation concerne ces scénarios et cet environnement, sans garantir l’absence de tout défaut.
+**Version 1.2.1, 06/11/2026 : 57 tests réussis**, localement puis sur GitHub. Les suites Chromium et le contrôle du contrat 0.2 avec l’interface sur l’URL publique ont également réussi. [Preuve du déploiement et des vérifications](https://github.com/DYCMS/chromatique/actions/runs/42201751663), pour le commit `65ca9b2773438708ed489ff83cab73e5360322d4`. Cette observation concerne ces scénarios et cet environnement, sans garantir l’absence de tout défaut.
 
 | Comportement et action | Attendu | Obtenu | Preuve |
 |---|---|---|---|
