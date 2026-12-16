@@ -6,9 +6,8 @@ Jeu solo de code secret réalisé avec Codex. **Version 1.2.1** du 03/12/2026, a
 - Jeu : https://dycms.github.io/chromatique/
 - Mode de test : https://dycms.github.io/chromatique/?test=1
 - Remise J1 : [tag jalon-1](https://github.com/DYCMS/chromatique/tree/jalon-1), version 1.1.1 au commit `c57407eb98964255049a9aa39c535311bfd97a66`. Ce tag conserve la première version vérifiée ; l’intégration de l’API 0.2 est une évolution ultérieure sur `main`. L’API peut encore être en préparation à J1.
-- Remise J2 : Tag Git : [final] : https://github.com/DYCMS/chromatique/tree/final
-version 1.2.1
-Commit associé : 329dbdf96db7ed769947debb32b2ded7d6d19a56
+- Remise J2 : Tag Git : [final](https://github.com/DYCMS/chromatique/commit/329dbdf96db7ed769947debb32b2ded7d6d19a56) : https://github.com/DYCMS/chromatique/tree/final
+version 1.2.1 au commit associé : `329dbdf96db7ed769947debb32b2ded7d6d19a56`. Ce tag conserve la dernirèe version vérifiée.
 
 
 ## Règles et source
